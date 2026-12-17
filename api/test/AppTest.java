@@ -1,3 +1,4 @@
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.Javalin;
@@ -9,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-// Odpowiednik test/app.test.js.
+// Tests for the transactions API.
 class AppTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -28,34 +29,66 @@ class AppTest {
         });
     }
 
+
     @Test
-    @DisplayName("POST /api/items tworzy element i GET go zwraca")
+    @DisplayName("POST /api/transactions tworzy transakcję i GET ją zwraca")
     void postAndGet() {
         JavalinTest.test(app(), (server, client) -> {
-            Response created = client.post("/api/items", Map.of("title", "Sala 101"));
-            assertEquals(201, created.code());
-            assertEquals("Sala 101", json(created).get("title").asText());
+            Response created = client.post("/api/transactions", Map.of(
+                    "title", "Groceries",
+                    "amount", 150.50,
+                    "category", "Food",
+                    "date", "2026-12-17"
+            ));
 
-            Response list = client.get("/api/items");
+            assertEquals(201, created.code());
+
+            JsonNode createdJson = json(created);
+            assertEquals("Groceries", createdJson.get("title").asText());
+            assertEquals("2026-12-17", createdJson.get("date").asText());
+
+            Response list = client.get("/api/transactions");
             assertEquals(200, list.code());
             assertEquals(1, json(list).size());
         });
     }
 
+
+
     @Test
-    @DisplayName("POST /api/items bez tytułu zwraca 400")
-    void postWithoutTitle() {
+    @DisplayName("POST /api/transactions z kwotą 0 zwraca 400")
+    void postWithZeroAmount() {
         JavalinTest.test(app(), (server, client) -> {
-            Response res = client.post("/api/items", Map.of("description", "brak tytułu"));
+            Response res = client.post("/api/transactions", Map.of(
+                    "title", "Invalid",
+                    "amount", 0,
+                    "category", "Food",
+                    "date", "2026-12-17"
+            ));
             assertEquals(400, res.code());
         });
     }
 
+
     @Test
-    @DisplayName("DELETE nieistniejącego elementu zwraca 404")
+    @DisplayName("POST /api/transactions bez kategorii zwraca 400")
+    void postWithoutCategory() {
+        JavalinTest.test(app(), (server, client) -> {
+            Response res = client.post("/api/transactions", Map.of(
+                    "title", "Groceries",
+                    "amount", 100,
+                    "date", "2026-12-17"
+            ));
+            assertEquals(400, res.code());
+        });
+    }
+
+
+    @Test
+    @DisplayName("DELETE nieistniejącej transakcji zwraca 404")
     void deleteMissing() {
         JavalinTest.test(app(), (server, client) -> {
-            Response res = client.delete("/api/items/nie-ma");
+            Response res = client.delete("/api/transactions/nie-ma");
             assertEquals(404, res.code());
         });
     }
@@ -75,7 +108,7 @@ class AppTest {
     void authRequired() {
         Javalin app = App.createApp(Store.createMemoryStore(), true);
         JavalinTest.test(app, (server, client) -> {
-            Response res = client.get("/api/items");
+            Response res = client.get("/api/transactions");
             assertEquals(401, res.code());
         });
     }

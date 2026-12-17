@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
+import io.javalin.json.JavalinJackson;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
 // Odpowiednik app.js: trasy, walidacja, log żądania, 404 i 500.
 public class App {
@@ -24,6 +26,10 @@ public class App {
         Handler auth = authEnabled ? Auth::authenticate : Auth::devUser;
 
         Javalin app = Javalin.create(config -> {
+            config.jsonMapper(new JavalinJackson().updateMapper(mapper -> {
+                mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            }));
+
             config.http.maxRequestSize = 100 * 1024;
             String origins = System.getenv("CORS_ORIGIN");
             config.bundledPlugins.enableCors(cors -> cors.addRule(rule -> {
@@ -60,52 +66,85 @@ public class App {
                     "uptimeSeconds", uptimeSeconds));
         });
 
-        app.get("/api/items", ctx -> {
+        app.get("/api/transactions", ctx -> {
             Auth.User user = ctx.attribute("user");
             ctx.json(store.list(user));
         });
 
-        app.post("/api/items", ctx -> {
+
+        app.post("/api/transactions", ctx -> {
             Map<String, Object> body = readBody(ctx);
+
             Object titleRaw = body.get("title");
             if (!(titleRaw instanceof String title) || title.trim().isEmpty()) {
-                ctx.status(400).json(Map.of("error", "Pole \"title\" jest wymagane"));
+                ctx.status(400).json(Map.of("error", "Поле \"title\" є обов'язковим"));
                 return;
             }
             if (title.length() > 200) {
-                ctx.status(400).json(Map.of("error", "Pole \"title\" może mieć najwyżej 200 znaków"));
+                ctx.status(400).json(Map.of("error", "Назва може містити максимум 200 символів"));
                 return;
             }
-            String description;
-            if (!body.containsKey("description")) {
-                description = "";
-            } else {
-                description = String.valueOf(body.get("description"));
+
+            Object amountRaw = body.get("amount");
+            java.math.BigDecimal amount;
+            try {
+                amount = new java.math.BigDecimal(String.valueOf(amountRaw));
+            } catch (NumberFormatException err) {
+                ctx.status(400).json(Map.of("error", "Поле \"amount\" має бути числом"));
+                return;
             }
-            if (description.length() > 2000) description = description.substring(0, 2000);
-            String fileName = null;
-            if (body.containsKey("fileName") && body.get("fileName") != null) {
-                fileName = String.valueOf(body.get("fileName"));
+            if (amount.compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                ctx.status(400).json(Map.of("error", "Сума повинна бути більшою за 0"));
+                return;
             }
+
+            Object categoryRaw = body.get("category");
+            if (!(categoryRaw instanceof String category) || category.trim().isEmpty()) {
+                ctx.status(400).json(Map.of("error", "Поле \"category\" є обов'язковим"));
+                return;
+            }
+
+            Object dateRaw = body.get("date");
+            java.time.LocalDate date;
+            try {
+                date = java.time.LocalDate.parse(String.valueOf(dateRaw));
+            } catch (java.time.DateTimeException err) {
+                ctx.status(400).json(Map.of("error", "Дата має бути у форматі YYYY-MM-DD"));
+                return;
+            }
+
             Auth.User user = ctx.attribute("user");
-            Store.Item item = store.create(title.trim(), description, fileName, user.uid);
-            ctx.status(201).json(item);
+
+            Store.Transaction transaction = store.create(
+                    title.trim(),
+                    amount,
+                    category.trim(),
+                    date,
+                    user.uid
+            );
+
+            ctx.status(201).json(transaction);
         });
 
-        app.delete("/api/items/{id}", ctx -> {
-            Store.Item item = store.get(ctx.pathParam("id"));
-            if (item == null) {
-                ctx.status(404).json(Map.of("error", "Nie znaleziono"));
-                return;
-            }
-            Auth.User user = ctx.attribute("user");
-            if (!item.ownerId.equals(user.uid) && !"admin".equals(user.role)) {
-                ctx.status(403).json(Map.of("error", "Brak uprawnień"));
-                return;
-            }
-            store.remove(item.id);
-            ctx.status(204);
-        });
+
+        app.delete("/api/transactions/{id}", ctx -> {
+        Store.Transaction transaction = store.get(ctx.pathParam("id"));
+
+        if (transaction == null) {
+            ctx.status(404).json(Map.of("error", "Nie znaleziono"));
+            return;
+        }
+
+        Auth.User user = ctx.attribute("user");
+
+        if (!transaction.ownerId.equals(user.uid) && !"admin".equals(user.role)) {
+            ctx.status(403).json(Map.of("error", "Brak uprawnień"));
+            return;
+        }
+
+        store.remove(transaction.id);
+        ctx.status(204);
+    });
 
         Uploads.createUploadRouter(app, storageConnectionString,
                 envOr("UPLOAD_CONTAINER", "uploads"),
