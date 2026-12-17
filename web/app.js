@@ -1,4 +1,4 @@
-// Frontend FinTrack. Rozmawia z REST API Spring Boot: /health, /api/items, /api/uploads/sas.
+// Frontend FinTrack. Rozmawia z REST API Spring Boot: /health, /api/transactions, /api/uploads/sas.
 const cfg = window.APP_CONFIG ?? {};
 
 // GitHub Codespaces: każdy port ma własny adres https://<nazwa>-<port>.app.github.dev.
@@ -39,22 +39,19 @@ async function checkHealth() {
 }
 
 async function loadItems() {
-  const list = $('items');
+  const list = $('transactions');
   list.innerHTML = '';
   try {
-    const items = await apiFetch('/api/items');
-    if (!items.length) list.innerHTML = '<li>Brak elementów</li>';
-    for (const item of items) {
+    const transactions = await apiFetch('/api/transactions');
+    if (!transactions.length) list.innerHTML = '<li>Brak elementów</li>';
+    for (const item of transactions) {
       const li = document.createElement('li');
       const text = document.createElement('div');
-      text.innerHTML = '<strong></strong><br><small></small>';
-      text.querySelector('strong').textContent = item.title;
-      text.querySelector('small').textContent =
-        `${item.description ?? ''} ${item.fileName ? '· plik: ' + item.fileName : ''}`;
+      text.textContent = `${item.amount} - ${item.type}, ${item.category} - ${item.description ?? ''}`;
       const del = document.createElement('button');
       del.textContent = 'Usuń';
       del.onclick = async () => {
-        await apiFetch(`/api/items/${item.id}`, { method: 'DELETE' });
+        await apiFetch(`/api/transactions/${item.id}`, { method: 'DELETE' });
         loadItems();
       };
       li.append(text, del);
@@ -88,9 +85,9 @@ $('item-form').addEventListener('submit', async (e) => {
   try {
     const file = data.get('file');
     const fileName = file && file.size ? await uploadFile(file) : null;
-    await apiFetch('/api/items', {
+    await apiFetch('/api/transactions', {
       method: 'POST',
-      body: JSON.stringify({ title: data.get('title'), description: data.get('description'), fileName }),
+      body: JSON.stringify({ title: data.get('title'), amount: data.get('amount'), type: data.get('type'), category: data.get('category'), description: data.get('description'), fileName }),
     });
     form.reset();
     $('message').textContent = 'Zapisano.';
@@ -127,7 +124,7 @@ async function initAuth() {
       loadItems();
     } else {
       $('user-email').textContent = '';
-      $('items').innerHTML = '<li>Zaloguj się, aby zobaczyć dane</li>';
+      $('transactions').innerHTML = '<li>Zaloguj się, aby zobaczyć dane</li>';
     }
   });
 }
