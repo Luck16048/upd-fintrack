@@ -9,12 +9,15 @@ TARGET="azureuser@${HOST}"
 echo "Czekam, aż cloud-init skończy konfigurację maszyny..."
 ssh -o StrictHostKeyChecking=accept-new "$TARGET" "cloud-init status --wait > /dev/null"
 
-echo "Kopiuję kod API..."
-ssh "$TARGET" "mkdir -p /opt/app/api"
-scp -r api/package.json api/package-lock.json api/src "${TARGET}:/opt/app/api/"
+echo "Buduję JAR (Maven)..."
+mvn -f api/pom.xml -DskipTests package
 
-echo "Instaluję zależności i restartuję usługę..."
-ssh "$TARGET" "cd /opt/app/api && npm ci --omit=dev && sudo systemctl restart upd-api"
+echo "Kopiuję JAR..."
+ssh "$TARGET" "mkdir -p /opt/app/api"
+scp api/target/upd-api.jar "${TARGET}:/opt/app/api/upd-api.jar"
+
+echo "Restartuję usługę..."
+ssh "$TARGET" "sudo systemctl restart upd-api"
 
 sleep 2
 echo

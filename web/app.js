@@ -1,4 +1,4 @@
-// Frontend - kod startowy. Działa bez logowania (L2-L5) albo z Firebase Auth (od L6).
+// Frontend FinTrack. Rozmawia z REST API Spring Boot: /health, /api/items, /api/uploads/sas.
 const cfg = window.APP_CONFIG ?? {};
 
 // GitHub Codespaces: każdy port ma własny adres https://<nazwa>-<port>.app.github.dev.
@@ -18,7 +18,8 @@ let getToken = async () => null;
 
 async function apiFetch(path, options = {}) {
   const token = await getToken();
-  const headers = { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
+  const headers = { ...(options.headers ?? {}) };
+  if (options.body != null) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${api}${path}`, { ...options, headers });
   if (!res.ok && res.status !== 204) {

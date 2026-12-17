@@ -1,12 +1,13 @@
 #cloud-config
 # Konfiguracja maszyny wirtualnej przy pierwszym starcie (L2).
-# Instaluje Node.js 22 i nginx, przygotowuje usługę systemd dla API
+# Instaluje JRE 21 i nginx, przygotowuje usługę systemd dla API (Spring Boot)
 # i ustawia nginx jako reverse proxy: port 80 -> 127.0.0.1:8080.
 package_update: true
 packages:
   - nginx
   - curl
   - git
+  - openjdk-21-jre-headless
 
 write_files:
   - path: /etc/nginx/sites-available/upd-api
@@ -27,7 +28,7 @@ write_files:
 
       [Service]
       WorkingDirectory=/opt/app/api
-      ExecStart=/usr/bin/node src/server.js
+      ExecStart=/usr/bin/java -jar /opt/app/api/upd-api.jar
       Environment=PORT=8080
       Environment=APP_VERSION=vm
       Restart=always
@@ -37,8 +38,6 @@ write_files:
       WantedBy=multi-user.target
 
 runcmd:
-  - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  - apt-get install -y nodejs
   - mkdir -p /opt/app/api
   - chown -R azureuser:azureuser /opt/app
   - rm -f /etc/nginx/sites-enabled/default
