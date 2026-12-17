@@ -1,0 +1,48 @@
+#cloud-config
+# Konfiguracja maszyny wirtualnej przy pierwszym starcie (L2).
+# Instaluje Node.js 22 i nginx, przygotowuje usługę systemd dla API
+# i ustawia nginx jako reverse proxy: port 80 -> 127.0.0.1:8080.
+package_update: true
+packages:
+  - nginx
+  - curl
+  - git
+
+write_files:
+  - path: /etc/nginx/sites-available/upd-api
+    content: |
+      server {
+        listen 80 default_server;
+        location / {
+          proxy_pass http://127.0.0.1:8080;
+          proxy_set_header Host $host;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+      }
+  - path: /etc/systemd/system/upd-api.service
+    content: |
+      [Unit]
+      Description=UPD API
+      After=network.target
+
+      [Service]
+      WorkingDirectory=/opt/app/api
+      ExecStart=/usr/bin/node src/server.js
+      Environment=PORT=8080
+      Environment=APP_VERSION=vm
+      Restart=always
+      User=azureuser
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  - apt-get install -y nodejs
+  - mkdir -p /opt/app/api
+  - chown -R azureuser:azureuser /opt/app
+  - rm -f /etc/nginx/sites-enabled/default
+  - ln -sf /etc/nginx/sites-available/upd-api /etc/nginx/sites-enabled/upd-api
+  - systemctl daemon-reload
+  - systemctl enable upd-api
+  - systemctl restart nginx
