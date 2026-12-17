@@ -47,7 +47,7 @@ async function loadItems() {
     for (const item of transactions) {
       const li = document.createElement('li');
       const text = document.createElement('div');
-      text.textContent = `${item.amount} - ${item.type}, ${item.category} - ${item.description ?? ''}`;
+      text.textContent = `${item.title} - ${item.amount}, ${item.category}, ${item.date}`;
       const del = document.createElement('button');
       del.textContent = 'Usuń';
       del.onclick = async () => {
@@ -87,7 +87,7 @@ $('item-form').addEventListener('submit', async (e) => {
     const fileName = file && file.size ? await uploadFile(file) : null;
     await apiFetch('/api/transactions', {
       method: 'POST',
-      body: JSON.stringify({ title: data.get('title'), amount: data.get('amount'), type: data.get('type'), category: data.get('category'), description: data.get('description'), fileName }),
+      body: JSON.stringify({ title: data.get('title'), amount: data.get('amount'), category: data.get('category'), date: data.get('date'), fileName }),
     });
     form.reset();
     $('message').textContent = 'Zapisano.';
