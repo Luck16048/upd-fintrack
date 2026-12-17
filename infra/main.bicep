@@ -5,7 +5,7 @@
 //     -p sshPublicKey="$(cat ~/.ssh/id_rsa.pub)"
 
 @description('Nazwa maszyny wirtualnej')
-param vmName string = 'upd-vm'
+param vmName string = 'upd-fintrack'
 
 @description('Region - domyślnie taki jak grupy zasobów')
 param location string = resourceGroup().location
