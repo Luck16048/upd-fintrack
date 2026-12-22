@@ -13,7 +13,7 @@ services:
       - "8080:8080"
     environment:
       PORT: "8080"
-      APP_VERSION: "local"
+      APP_VERSION: "lab3"
       STORE: ${STORE:-memory}
       AUTH_ENABLED: ${AUTH_ENABLED:-false}
       FIREBASE_PROJECT_ID: demo-upd

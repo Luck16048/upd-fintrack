@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-
+//Dodaję komentarz
 public abstract class Store {
 
     private static final DateTimeFormatter ISO =
