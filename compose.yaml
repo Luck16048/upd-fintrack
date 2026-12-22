@@ -1,0 +1,56 @@
+# Lokalne uruchomienie całej aplikacji: docker compose up --build
+#   frontend  -> http://localhost:3000
+#   backend   -> http://localhost:8080/health
+#   emulatory -> http://localhost:4000 (profil "firebase", od L6)
+#   Azurite   -> emulator magazynu Azure, porty 10000-10002 (profil "storage", od L7)
+#
+# Profil uruchamia się tak: docker compose --profile firebase --profile storage up --build
+
+services:
+  api:
+    build: ./api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      APP_VERSION: "local"
+      STORE: ${STORE:-memory}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      FIREBASE_PROJECT_ID: demo-upd
+      FIRESTORE_COLLECTION: ${FIRESTORE_COLLECTION:-items}
+      FIRESTORE_EMULATOR_HOST: firebase:8081
+      FIREBASE_AUTH_EMULATOR_HOST: firebase:9099
+      STORAGE_CONNECTION_STRING: ${STORAGE_CONNECTION_STRING:-}
+      PUBLIC_BLOB_BASE: ${PUBLIC_BLOB_BASE:-http://localhost:10000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+
+  web:
+    build: ./web
+    ports:
+      - "3000:80"
+    environment:
+      API_URL: ${API_URL:-http://localhost:8080}
+      FIREBASE_CONFIG: ${FIREBASE_CONFIG:-}
+      AUTH_EMULATOR_URL: ${AUTH_EMULATOR_URL:-}
+    depends_on:
+      - api
+
+  firebase:
+    profiles: ["firebase"]
+    build:
+      context: .
+      dockerfile: emulator.Dockerfile
+    ports:
+      - "4000:4000"
+      - "8081:8081"
+      - "9099:9099"
+
+  azurite:
+    profiles: ["storage"]
+    image: mcr.microsoft.com/azure-storage/azurite
+    # Blob (10000), Queue (10001) i Table (10002) - Azure Functions potrzebuje wszystkich trzech
+    command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --skipApiVersionCheck --loose
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
