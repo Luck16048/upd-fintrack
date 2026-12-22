@@ -37,4 +37,12 @@ To be determined.
 
 See [TEAM.md](TEAM.md) for team members and responsibilities.
 
-//
+## Uruchomienie
+
+```bash
+docker compose up --build
+```
+
+- frontend: http://localhost:3000 (w Codespaces: zakładka Ports, port 3000)
+- backend: http://localhost:8080/health
+- w Codespaces porty 3000 i 8080 muszą mieć widoczność Public
